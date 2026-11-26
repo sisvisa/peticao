@@ -64,6 +64,7 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
  .r .c.busca{flex-wrap:wrap}
  .busca button{padding:10px 16px;font-size:15px}
 }
+.imp{display:none}
 @media print{
  @page{size:A4;margin:0}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -71,7 +72,12 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
  body{background:#fff}
  .bar,.note,.busca,.versao{display:none}
  .r .cnpjc{flex:1 1 0;border-right:0}
- .page{margin:0;padding:10mm}
+ .page{margin:0;padding:10mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+ .c input,.big textarea{display:none}
+ span.imp{display:block;flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.15;font-weight:700;color:#0b2f6b}
+ div.imp{display:block;min-height:52mm;padding:3px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:700;color:#0b2f6b}
+ .r,.sig,.bloco{break-inside:avoid}
+ .sec{break-after:avoid}
  .c:hover,.op:hover{background:none}
  #outros::placeholder{color:transparent}
 }
@@ -112,18 +118,23 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
   <div class="sec">3 - TIPO DE ESTABELECIMENTO, NEGÓCIO OU ATIVIDADES DESENVOLVIDAS</div>
   <div class="big"><textarea id="ativ" rows="10" style="height:52mm"></textarea></div>
 
+  <div class="bloco">
   <div class="sec">4 - RESPONSABILIDADE TÉCNICA (QUANDO EXIGIDO POR LEGISLAÇÃO VIGENTE)</div>
   <div class="r"><div class="c f1">RESPONSÁVEL TÉCNICO:<input id="rt"></div></div>
   <div class="r"><div class="c w40" style="flex-basis:34.5%">CPF:<input id="rtcpf"></div><div class="c f1">PROFISSÃO:<input id="prof"></div></div>
   <div class="r"><div class="c w34">SIGLA DO CONSELHO:<input id="cons"></div><div class="c w33">Nº DE INSCRIÇÃO:<input id="insc"></div><div class="c f1">UNIDADE FEDERATIVA (UF):<input id="rtuf"></div></div>
   <div class="sig"><div class="ln">________________________________________________</div><div class="cap">ASSINATURA DO RESP. TÉCNICO COM CARIMBO</div></div>
 
+  </div>
+
+  <div class="bloco">
   <div class="sec">5 - REPRESENTAÇÃO LEGAL</div>
   <div class="r"><div class="c f1">REPRESENTANTE LEGAL:<input id="rl"></div><div class="c w26">CPF:<input id="rlcpf"></div></div>
   <div class="r"><div class="c f1">LOCAL E DATA:<input id="local"></div></div>
   <div class="sig"><div class="ln">________________________________________________</div><div class="cap">ASSINATURA DO REPRESENTANTE LEGAL</div></div>
+  </div>
  </div>
- <div class="versao">Versão 1.01</div>
+ <div class="versao">Versão 1.02</div>
 </div>
 
 <script>
@@ -133,6 +144,29 @@ const cap=s=>(s||'').toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());
 const st=(t,tipo='')=>{$('st').textContent=t;$('st').className=tipo};
 const dataExt=()=>{const m=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],d=new Date();return `Cocal do Sul, ${d.getDate()} de ${m[d.getMonth()]} de ${d.getFullYear()}`};
 
+// Cópias usadas só na impressão, para nenhum texto sair cortado
+const regua=document.createElement('canvas').getContext('2d');
+const largura=(t,negrito)=>{regua.font=(negrito?'700 ':'')+'11pt Calibri,Carlito,Arial,sans-serif';return regua.measureText(t).width};
+function espaco(c){ // largura (px) disponível para o texto do campo na folha impressa
+  const total=190*96/25.4, cels=[...c.parentElement.children].filter(x=>!x.classList.contains('busca'));
+  const pct=x=>x.classList.contains('cnpjc')?0:parseFloat(x.style.flexBasis)||({w22:22,w26:31,w30:31,w33:33,w34:34,w40:38}[[...x.classList].find(k=>/^w\d/.test(k))]||0);
+  const minha=pct(c)?total*pct(c)/100:total*(100-cels.reduce((a,x)=>a+pct(x),0))/100/cels.filter(x=>!pct(x)).length;
+  const rotulo=[...c.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join('');
+  const op=c.querySelector('.op');
+  return minha-12-largura(rotulo)-(op?largura(op.lastChild.textContent)+28:0);
+}
+function espelha(){
+  fields.forEach(i=>{
+    const f=$(i), ta=f.tagName==='TEXTAREA';
+    let e=$('imp-'+i);
+    if(!e){e=document.createElement(ta?'div':'span');e.id='imp-'+i;e.className='imp';f.after(e)}
+    e.textContent=f.value;
+    if(ta)return;
+    const w=largura(f.value,true), cabe=espaco(f.parentElement);
+    e.style.fontSize=w>cabe?Math.max(7,Math.floor(11*cabe/w*10-2)/10)+'pt':'';
+  });
+}
+
 // Memória temporária da aba (sessionStorage): mantém o preenchimento ao atualizar ou voltar à página
 const CHAVE='peticaoVisaCocal';
 const marca=(s,on)=>{s.textContent=on?s.dataset.v:s.dataset.k;s.classList.toggle('on',on)};
@@ -141,6 +175,8 @@ function salva(){
   fields.forEach(i=>d.v[i]=$(i).value);
   // data automática não é guardada, para continuar mostrando o dia atual
   if(d.v.local===dataExt())delete d.v.local;
+  espelha();
+  d.auto=auto;d.autoCnpj=autoCnpj;
   try{sessionStorage.setItem(CHAVE,JSON.stringify(d))}catch(e){}
 }
 function restaura(){
@@ -149,6 +185,7 @@ function restaura(){
     if(!d)return;
     fields.forEach(i=>{if(typeof d.v[i]==='string')$(i).value=d.v[i]});
     document.querySelectorAll('.ck').forEach((s,n)=>marca(s,!!d.ck[n]));
+    auto=d.auto||{};autoCnpj=d.autoCnpj||'';
   }catch(e){}
 }
 
@@ -167,37 +204,57 @@ const provs=[
  {n:'CNPJ.ws',u:d=>'https://publica.cnpj.ws/cnpj/'+d,m:j=>{const e=j.estabelecimento||{},a=e.atividade_principal||{};return {razao:j.razao_social,fant:e.nome_fantasia,end:tipoLog(e.tipo_logradouro,e.logradouro),num:e.numero,bairro:e.bairro,comp:e.complemento,email:e.email,tel:(e.ddd1||'')+(e.telefone1||''),cnae:(a.subclasse||'').replace(/\D/g,''),cnaeD:a.descricao,mun:(e.cidade||{}).nome,uf:(e.estado||{}).sigla}}},
  {n:'ReceitaWS',u:d=>'https://receitaws.com.br/v1/cnpj/'+d,m:j=>{if(j.status==='ERROR')throw new Error(j.message);const a=(j.atividade_principal||[{}])[0]||{};return {razao:j.nome,fant:j.fantasia,end:cap(j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:(j.telefone||'').split('/')[0],cnae:(a.code||'').replace(/\D/g,''),cnaeD:a.text,mun:j.municipio,uf:j.uf}}}
 ];
+let pedido=0;            // consulta em andamento; muda quando deve ser descartada
+let auto={}, autoCnpj=''; // o que a última consulta preencheu e de qual CNPJ
+function preenche(d,novos){
+  const outro=d!==autoCnpj, conflitos=[];
+  Object.entries(novos).forEach(([i,v])=>{
+    const atual=$(i).value, mao=atual.trim()!==''&&atual!==auto[i];
+    if(!v){ if(outro&&!mao)$(i).value=''; if(outro)delete auto[i]; return }
+    if(!mao)$(i).value=v;
+    else if(atual!==v&&i!=='ativ')conflitos.push(i);
+    auto[i]=v;
+  });
+  autoCnpj=d;
+  if(conflitos.length&&confirm('Há dados que você preencheu ou alterou e que estão diferentes na consulta. Deseja substituir pelos dados da consulta?'))
+    conflitos.forEach(i=>$(i).value=novos[i]);
+}
 async function busca(d){
+  const n=++pedido;
   for(const p of provs){
     st('Consultando '+p.n+'...');
     try{
       const r=await to(p.u(d));
+      if(n!==pedido)return;
       if(r.status===404){st('CNPJ não encontrado ('+p.n+'). Confira o número.','erro');return}
       if(!r.ok)throw new Error('HTTP '+r.status);
       const x=p.m(await r.json());
+      if(n!==pedido)return;
       if(!x.razao)throw new Error('resposta vazia');
-      $('razao').value=x.razao||'';
-      $('fantasia').value=x.fant||x.razao||'';
-      $('end').value=x.end||'';
-      $('num').value=x.num||'';
-      $('bairro').value=cap(x.bairro||'');
-      $('comp').value=cap(x.comp||'');
-      $('email').value=(x.email||'').toLowerCase();
-      $('tel').value=fmtTel(x.tel);
-      if(!$('ativ').value.trim())$('ativ').value=(x.cnaeD||'')+(x.cnae?` (CNAE ${x.cnae})`:'');
+      preenche(d,{
+        razao:x.razao||'',
+        fantasia:x.fant||x.razao||'',
+        end:x.end||'',
+        num:String(x.num||''),
+        bairro:cap(x.bairro||''),
+        comp:cap(x.comp||''),
+        email:(x.email||'').toLowerCase(),
+        tel:fmtTel(x.tel),
+        ativ:((x.cnaeD||'')+(x.cnae?` (CNAE ${x.cnae})`:'')).trim()
+      });
       salva();
       const mun=(x.mun||'').toUpperCase();
       const fora=mun&&mun!=='COCAL DO SUL';
       st(`Dados carregados (${p.n}).`+(fora?` Atenção: município no cadastro: ${cap(mun)}/${x.uf}.`:' Confira e complete os demais campos.'),fora?'alerta':'ok');
       return;
-    }catch(e){console.warn(p.n,e)}
+    }catch(e){if(n!==pedido)return;console.warn(p.n,e)}
   }
   st('Não consegui consultar nenhuma base (sem internet, bloqueio do navegador/antivírus ou limite de consultas). Abra o arquivo direto no Chrome/Edge, tente novamente em 1 minuto ou preencha manualmente.','erro');
 }
 $('cnpj').addEventListener('input',e=>{
   e.target.value=mask(e.target.value);
   const d=e.target.value.replace(/\D/g,'');
-  if(d.length===14) busca(d); else if(d.length>0) st('');
+  if(d.length===14) busca(d); else {pedido++;st('')}
 });
 document.querySelectorAll('.op').forEach(o=>o.addEventListener('click',()=>{const s=o.querySelector('.ck');marca(s,!s.classList.contains('on'));salva()}));
 $('bBusca').onclick=()=>{
@@ -213,16 +270,20 @@ $('bPdf').onclick=()=>{
 };
 $('bLimpa').onclick=()=>{
   if(!confirm('Limpar todos os dados?'))return;
+  pedido++;auto={};autoCnpj='';
   fields.forEach(i=>$(i).value='');
   document.querySelectorAll('.ck').forEach(s=>marca(s,false));
   $('local').value=dataExt(); st('');
+  espelha();
   try{sessionStorage.removeItem(CHAVE)}catch(e){}
 };
 $('local').value=dataExt();
 // apaga o que uma versão anterior possa ter deixado salvo
 try{localStorage.removeItem(CHAVE)}catch(e){}
 restaura();
+espelha();
 document.addEventListener('input',salva);
+window.addEventListener('beforeprint',espelha);
 
 const ua=navigator.userAgent;
 const inApp=(/iPhone|iPad|iPod/.test(ua)&&!/Safari\//.test(ua))||/FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|; wv\)/.test(ua);

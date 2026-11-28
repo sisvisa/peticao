@@ -37,6 +37,9 @@ body{margin:0;background:#e5e7eb;font-family:Calibri,Carlito,Arial,sans-serif;co
 #outros::placeholder{color:#999;font-size:9pt;font-weight:400}
 textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;padding:3px;outline:none;background:transparent}
 .big{border-bottom:1px solid #000}
+.decl b{color:#00f}
+.decl a{color:#00f;text-decoration:none}
+.decl{border-bottom:1px solid #000;padding:2px 3px;text-align:justify;line-height:1.2;break-inside:avoid}
 .sig{border-bottom:1px solid #000;height:36mm;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:1px}
 .sig .ln{width:100mm;border-top:0;text-align:center;overflow:hidden;white-space:nowrap}
 .sig div.cap{text-align:center}
@@ -75,7 +78,7 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
  .page{margin:0;padding:10mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
  .c input,.big textarea{display:none}
  span.imp{display:block;flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.15;font-weight:700;color:#0b2f6b}
- div.imp{display:block;min-height:52mm;padding:3px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:700;color:#0b2f6b}
+ div.imp{display:block;min-height:42mm;padding:3px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:700;color:#0b2f6b}
  .r,.sig,.bloco{break-inside:avoid}
  .sec{break-after:avoid}
  .c:hover,.op:hover{background:none}
@@ -116,7 +119,9 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
   <div class="r"><div class="c w34">MUNICÍPIO: <span class="fx">COCAL DO SUL</span></div><div class="c w33">UF: <span class="fx">SANTA CATARINA</span></div><div class="c f1">CEP: <span class="fx">88845-000</span></div></div>
 
   <div class="sec">3 - TIPO DE ESTABELECIMENTO, NEGÓCIO OU ATIVIDADES DESENVOLVIDAS</div>
-  <div class="big"><textarea id="ativ" rows="10" style="height:52mm"></textarea></div>
+  <div class="big"><textarea id="ativ" rows="10" style="height:42mm"></textarea></div>
+
+  <div class="decl">DECLARO ESTAR CIENTE DA <a href="normativa_risco_sanitario.pdf" target="_blank" rel="noopener" title="Abrir a resolução (PDF)"><b><u>RESOLUÇÃO NORMATIVA DIVS/SUV/SES Nº1/2025</u></b></a> E DEMAIS NORMAS SANITÁRIAS VIGENTES PARA A ATIVIDADE PRETENDIDA E ME COMPROMETO AO CUMPRIMENTO DAS MESMAS, ASSEGURANDO A QUALIDADE DOS PRODUTOS E/OU SERVIÇOS OFERECIDOS.</div>
 
   <div class="bloco">
   <div class="sec">4 - RESPONSABILIDADE TÉCNICA (QUANDO EXIGIDO POR LEGISLAÇÃO VIGENTE)</div>
@@ -134,7 +139,7 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
   <div class="sig"><div class="ln">________________________________________________</div><div class="cap">ASSINATURA DO REPRESENTANTE LEGAL</div></div>
   </div>
  </div>
- <div class="versao">Versão 1.02</div>
+ <div class="versao">Versão 1.06</div>
 </div>
 
 <script>
@@ -161,7 +166,8 @@ function espelha(){
     let e=$('imp-'+i);
     if(!e){e=document.createElement(ta?'div':'span');e.id='imp-'+i;e.className='imp';f.after(e)}
     e.textContent=f.value;
-    if(ta)return;
+    // lista grande de atividades: letra 10 na impressão, para ajudar a caber em 1 folha
+    if(ta){e.style.fontSize=linhasImp(f.value)>8?'10pt':'';return}
     const w=largura(f.value,true), cabe=espaco(f.parentElement);
     e.style.fontSize=w>cabe?Math.max(7,Math.floor(11*cabe/w*10-2)/10)+'pt':'';
   });
@@ -198,11 +204,26 @@ function fmtTel(t){t=(t||'').replace(/\D/g,'');if(t.length===10)return t.replace
 
 const to=(u,ms=8000)=>{const c=new AbortController();const id=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(id))};
 const tipoLog=(a,b)=>`${cap(a||'')} ${cap(b||'')}`.trim();
+/* atividades (CNAEs): um por linha, com o principal marcado */
+const secBR=j=>(j.cnaes_secundarios||[]).map(c=>[c.codigo,c.descricao]);
+const codCnae=c=>{const d=String(c||'').replace(/\D/g,'');if(!d||+d===0)return'';return d.padStart(7,'0').replace(/^(\d{4})(\d)(\d{2})$/,'$1-\u2060$2/$3')};
+const item=(c,t)=>[codCnae(c),(t||'').trim()].filter(Boolean).join(' - ');
+function linhasImp(t){ // quantas linhas o texto ocupa na folha impressa
+  const d=document.createElement('div');
+  d.style.cssText='position:absolute;visibility:hidden;left:-9999px;top:0;width:calc(190mm - 2px);padding:0 3px;font:700 11pt Calibri,Carlito,Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere';
+  d.textContent='x';document.body.appendChild(d);const uma=d.offsetHeight;
+  d.textContent=t;const n=Math.round(d.offsetHeight/uma);d.remove();return n;
+}
+function atividades(x){
+  const princ=item(x.cnae,x.cnaeD), sec=(x.sec||[]).filter(([c])=>codCnae(c)).map(([c,t])=>item(c,t));
+  // um por linha, com o principal marcado
+  return [princ?`★ ${princ} (principal)`:'',...sec].filter(Boolean).join('\n');
+}
 const provs=[
- {n:'BrasilAPI',u:d=>'https://brasilapi.com.br/api/cnpj/v1/'+d,m:j=>({razao:j.razao_social,fant:j.nome_fantasia,end:tipoLog(j.descricao_tipo_de_logradouro,j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:j.ddd_telefone_1,cnae:j.cnae_fiscal,cnaeD:j.cnae_fiscal_descricao,mun:j.municipio,uf:j.uf})},
- {n:'Minha Receita',u:d=>'https://minhareceita.org/'+d,m:j=>({razao:j.razao_social,fant:j.nome_fantasia,end:tipoLog(j.descricao_tipo_de_logradouro,j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:j.ddd_telefone_1,cnae:j.cnae_fiscal,cnaeD:j.cnae_fiscal_descricao,mun:j.municipio,uf:j.uf})},
- {n:'CNPJ.ws',u:d=>'https://publica.cnpj.ws/cnpj/'+d,m:j=>{const e=j.estabelecimento||{},a=e.atividade_principal||{};return {razao:j.razao_social,fant:e.nome_fantasia,end:tipoLog(e.tipo_logradouro,e.logradouro),num:e.numero,bairro:e.bairro,comp:e.complemento,email:e.email,tel:(e.ddd1||'')+(e.telefone1||''),cnae:(a.subclasse||'').replace(/\D/g,''),cnaeD:a.descricao,mun:(e.cidade||{}).nome,uf:(e.estado||{}).sigla}}},
- {n:'ReceitaWS',u:d=>'https://receitaws.com.br/v1/cnpj/'+d,m:j=>{if(j.status==='ERROR')throw new Error(j.message);const a=(j.atividade_principal||[{}])[0]||{};return {razao:j.nome,fant:j.fantasia,end:cap(j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:(j.telefone||'').split('/')[0],cnae:(a.code||'').replace(/\D/g,''),cnaeD:a.text,mun:j.municipio,uf:j.uf}}}
+ {n:'BrasilAPI',u:d=>'https://brasilapi.com.br/api/cnpj/v1/'+d,m:j=>({razao:j.razao_social,fant:j.nome_fantasia,end:tipoLog(j.descricao_tipo_de_logradouro,j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:j.ddd_telefone_1,cnae:j.cnae_fiscal,cnaeD:j.cnae_fiscal_descricao,sec:secBR(j),mun:j.municipio,uf:j.uf})},
+ {n:'Minha Receita',u:d=>'https://minhareceita.org/'+d,m:j=>({razao:j.razao_social,fant:j.nome_fantasia,end:tipoLog(j.descricao_tipo_de_logradouro,j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:j.ddd_telefone_1,cnae:j.cnae_fiscal,cnaeD:j.cnae_fiscal_descricao,sec:secBR(j),mun:j.municipio,uf:j.uf})},
+ {n:'CNPJ.ws',u:d=>'https://publica.cnpj.ws/cnpj/'+d,m:j=>{const e=j.estabelecimento||{},a=e.atividade_principal||{};return {razao:j.razao_social,fant:e.nome_fantasia,end:tipoLog(e.tipo_logradouro,e.logradouro),num:e.numero,bairro:e.bairro,comp:e.complemento,email:e.email,tel:(e.ddd1||'')+(e.telefone1||''),cnae:(a.subclasse||'').replace(/\D/g,''),cnaeD:a.descricao,sec:(e.atividades_secundarias||[]).map(c=>[c.subclasse||c.id,c.descricao]),mun:(e.cidade||{}).nome,uf:(e.estado||{}).sigla}}},
+ {n:'ReceitaWS',u:d=>'https://receitaws.com.br/v1/cnpj/'+d,m:j=>{if(j.status==='ERROR')throw new Error(j.message);const a=(j.atividade_principal||[{}])[0]||{};return {razao:j.nome,fant:j.fantasia,end:cap(j.logradouro),num:j.numero,bairro:j.bairro,comp:j.complemento,email:j.email,tel:(j.telefone||'').split('/')[0],cnae:(a.code||'').replace(/\D/g,''),cnaeD:a.text,sec:(j.atividades_secundarias||[]).map(c=>[c.code,c.text]),mun:j.municipio,uf:j.uf}}}
 ];
 let pedido=0;            // consulta em andamento; muda quando deve ser descartada
 let auto={}, autoCnpj=''; // o que a última consulta preencheu e de qual CNPJ
@@ -240,7 +261,7 @@ async function busca(d){
         comp:cap(x.comp||''),
         email:(x.email||'').toLowerCase(),
         tel:fmtTel(x.tel),
-        ativ:((x.cnaeD||'')+(x.cnae?` (CNAE ${x.cnae})`:'')).trim()
+        ativ:atividades(x)
       });
       salva();
       const mun=(x.mun||'').toUpperCase();

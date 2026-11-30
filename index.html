@@ -116,7 +116,7 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
   <div class="r"><div class="c f1"><span class="op"><span class="ck" data-k="( )" data-v="(X)">( )</span>OUTROS:</span><input id="outros" placeholder="baixa de empresa, receituários, declarações, entre outros"></div></div>
 
   <div class="sec">2 - IDENTIFICAÇÃO DA EMPRESA</div>
-  <div class="r"><div class="c w34 cnpjc">CNPJ / CPF:<input id="cnpj" inputmode="numeric" maxlength="18"></div><div class="c busca"><button type="button" id="bBusca">Pesquisar</button><span id="st"></span></div></div>
+  <div class="r"><div class="c w34 cnpjc">CNPJ / CPF:<input id="cnpj" autocapitalize="characters" autocomplete="off" maxlength="18"></div><div class="c busca"><button type="button" id="bBusca">Pesquisar</button><span id="st"></span></div></div>
   <div class="r"><div class="c f1">NOME / RAZÃO SOCIAL:<input id="razao"></div></div>
   <div class="r"><div class="c f1">NOME FANTASIA:<input id="fantasia"></div></div>
   <div class="r"><div class="c f1">ENDEREÇO:<input id="end"></div></div>
@@ -146,7 +146,7 @@ textarea{display:block;width:100%;border:0;resize:none;font:inherit;color:#000;p
   <div class="sig"><div class="ln">________________________________________________</div><div class="cap">ASSINATURA DO REPRESENTANTE LEGAL</div></div>
   </div>
  </div>
- <div class="versao">Versão 1.16</div>
+ <div class="versao">Versão 1.17</div>
 </div>
 
 <script>
@@ -208,10 +208,15 @@ function restaura(){
   }catch(e){}
 }
 
+// CNPJ pode ter letras nas 12 primeiras posições; as 2 últimas são sempre números
+const limpaCnpj=v=>{const c=String(v||'').toUpperCase().replace(/[^0-9A-Z]/g,'');return c.slice(0,12)+c.slice(12).replace(/\D/g,'').slice(0,2)};
+const cnpjCompleto=c=>/^[0-9A-Z]{12}\d{2}$/.test(c);
+const pontuaCnpj=c=>c.replace(/^(\w{2})(\w)/,'$1.$2').replace(/^(\w{2})\.(\w{3})(\w)/,'$1.$2.$3').replace(/\.(\w{3})(\w)/,'.$1/$2').replace(/(\/\w{4})(\w)/,'$1-$2');
 function mask(v){
-  const d=v.replace(/\D/g,'').slice(0,14);
-  if(d.length<=11) return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
-  return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2');
+  const c=limpaCnpj(v);
+  // só números e até 11: CPF
+  if(/^\d{0,11}$/.test(c)) return c.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+  return pontuaCnpj(c);
 }
 // máscaras: telefone (00)0000-0000 ou (00)00000-0000 e CPF 000.000.000-00
 function fmtTel(t){
@@ -362,13 +367,13 @@ async function busca(d){
 }
 $('cnpj').addEventListener('input',e=>{
   e.target.value=mask(e.target.value);
-  const d=e.target.value.replace(/\D/g,'');
-  if(d.length===14) busca(d); else {pedido++;st('')}
+  const d=limpaCnpj(e.target.value);
+  if(cnpjCompleto(d)) busca(d); else {pedido++;st('')}
 });
 document.querySelectorAll('.op').forEach(o=>o.addEventListener('click',()=>{const s=o.querySelector('.ck');marca(s,!s.classList.contains('on'));salva()}));
 $('bBusca').onclick=()=>{
-  const d=$('cnpj').value.replace(/\D/g,'');
-  if(d.length===14) busca(d); else st('Digite os 14 números do CNPJ para pesquisar.','erro');
+  const d=limpaCnpj($('cnpj').value);
+  if(cnpjCompleto(d)) busca(d); else st('Digite o CNPJ completo (14 caracteres) para pesquisar.','erro');
 };
 $('bPdf').onclick=()=>{
   if(inApp){alert('Para salvar o PDF, abra esta página no Safari (iPhone) ou no Chrome (Android). Use o botão Copiar link no topo.')}
